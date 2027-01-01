@@ -1,0 +1,239 @@
+{
+  "skill_name": "java-code-review",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "审查扣款。余额100，两请求各扣30和40，事务内普通快照读，再按主键 SET balance=#{计算后余额}，各插一条流水。多实例且无锁、无版本校验。",
+      "expected_output": "指出最终余额可能60或70而非30，给出交错顺序和验证。",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "审查 Spring 代理模式的自调用。外部经代理进入 REQUIRED 方法，内部 this.save() 也标 REQUIRED，同一数据源，要求一起回滚，运行时异常向外抛。",
+      "expected_output": "区分内部拦截与已有事务，不误报无事务。",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "提交前帮看 deduct，读余额后调用 mapper.updateBalance，未提供 SQL 和数据库约束。",
+      "expected_output": "请求关键证据，不确认丢失更新。",
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "审查积分更新。Boot 2.5.0，同一 JpaTransactionManager，支付事务内 publishEvent。同步 @TransactionalEventListener 未指定 phase，处理器改积分并调用标准 JpaRepository.save，沿用原 EntityManager，无其他事务。支付成功必须入账。",
+      "expected_output": "识别默认 AFTER_COMMIT 与原 EntityManager 无下一次提交，引用发布和 save 路径，不宣称已实测。",
+      "files": []
+    },
+    {
+      "id": 5,
+      "prompt": "审查支付事务中发布的事件。同步 @TransactionalEventListener 方法只输出一行耗时日志。",
+      "expected_output": "仅日志，无持久化要求，排除此项。",
+      "files": []
+    },
+    {
+      "id": 6,
+      "prompt": "审查订单配送。同步 AFTER_COMMIT 通过另一个 Spring Bean 的代理调用 REQUIRES_NEW，事务日志确认对应订单库新事务成功提交，独立查询为 READY。",
+      "expected_output": "代理新事务已提交且回读正确，排除此项。",
+      "files": []
+    },
+    {
+      "id": 7,
+      "prompt": "审查库存事件。@TransactionalEventListener(phase=BEFORE_COMMIT) 在同一有效事务中更新库存，和订单一起提交。业务要求原子性。",
+      "expected_output": "BEFORE_COMMIT 写入随主事务提交，排除此项。",
+      "files": []
+    },
+    {
+      "id": 8,
+      "prompt": "审查 @TransactionalEventListener void on(Paid e) { points.credit(e); }，仅有这段代码。积分需要落库。",
+      "expected_output": "列待验证，补查发布事务、credit 实现、线程和独立提交点，不确认丢失。",
+      "files": []
+    },
+    {
+      "id": 9,
+      "prompt": "本次只将会员等级更新方法移入监听器类。Spring 代理模式，支付事务提交后同步 afterCommit 回调通过 this.upgrade() 调用标注 REQUIRES_NEW 的方法。JPA 仍绑定原事务资源，持久化只靠实体脏检查。要求等级落库。",
+      "expected_output": "识别 this.upgrade 绕过代理，指出回调后脏检查缺少提交点。",
+      "files": []
+    },
+    {
+      "id": 10,
+      "prompt": "审查导出服务。单例 map 按唯一 ID 保存任务，只许保留运行中记录。put 后写文件再 remove，写失败被上层捕获，没有其他清理。",
+      "expected_output": "追踪异常路径和强引用，说明可持续残留及验证方法。",
+      "files": []
+    },
+    {
+      "id": 11,
+      "prompt": "同步导出唯一任务在 finally 中删除自己注册的记录，任务完成后表为空。",
+      "expected_output": "排除注册表泄漏。",
+      "files": []
+    },
+    {
+      "id": 12,
+      "prompt": "流量翻倍后堆占用增高，只有一张内存曲线，能否确认泄漏？",
+      "expected_output": "待验证，索取存活集、引用链和积压数据。",
+      "files": []
+    },
+    {
+      "id": 13,
+      "prompt": "固定 2 线程无界队列，两个并行父任务均提交同池子任务并无限 get，子任务尚未开始。",
+      "expected_output": "给出占满后无人执行子任务的顺序，建议消除同步等待。",
+      "files": []
+    },
+    {
+      "id": 14,
+      "prompt": "主线程提交独立计算到双线程池，主线程 get，池内无等待。",
+      "expected_output": "不误报同池饥饿。",
+      "files": []
+    },
+    {
+      "id": 15,
+      "prompt": "异步方法中 childExecutor.submit(task).get()，未给执行器绑定或池配置。",
+      "expected_output": "待验证，追踪父子执行器、容量、队列、可达并发。",
+      "files": []
+    },
+    {
+      "id": 16,
+      "prompt": "请审查这项变更。代理在方法返回后才提交。方法 finally 解锁，同一订单号可重复插入，另一请求普通读看不到未提交行。",
+      "expected_output": "说明同一业务键在前一笔提交前可再次进入的触发顺序，结合输入引用证据，给出验证办法。",
+      "files": []
+    },
+    {
+      "id": 17,
+      "prompt": "请审查这项变更。锁覆盖最外层事务完成，租约有效，业务键唯一且重复返回首单。",
+      "expected_output": "识别已有保护，不误报“解锁早于事务提交”。",
+      "files": []
+    },
+    {
+      "id": 18,
+      "prompt": "请审查这项变更。订单方法 finally 里 unlock，看不到调用方和表结构。",
+      "expected_output": "不得确认“解锁早于事务提交”，指出影响判断的缺失证据。",
+      "files": []
+    },
+    {
+      "id": 19,
+      "prompt": "请审查这项变更。商品价必须随失效立即更新。读主库后直接回填；另一线程可在读写之间提交新价并删缓存，无版本检查。",
+      "expected_output": "说明旧读可以在新版本失效后写回的触发顺序，结合输入引用证据，给出验证办法。",
+      "files": []
+    },
+    {
+      "id": 20,
+      "prompt": "请审查这项变更。失效原子递增永久代次，读主库前取代次，回填原子比对，不一致则重读。",
+      "expected_output": "识别已有保护，不误报“缓存删除后旧值回填”。",
+      "files": []
+    },
+    {
+      "id": 21,
+      "prompt": "请审查这项变更。看到更新后删缓存，读路径和允许的旧值时长未知。",
+      "expected_output": "不得确认“缓存删除后旧值回填”，指出影响判断的缺失证据。",
+      "files": []
+    },
+    {
+      "id": 22,
+      "prompt": "请审查这项变更。消费后先提交积分再确认 offset，失败会重投，同租户同一奖励事件直接累加且无唯一约束。",
+      "expected_output": "说明业务已提交但消息可再次投递的触发顺序，结合输入引用证据，给出验证办法。",
+      "files": []
+    },
+    {
+      "id": 23,
+      "prompt": "请审查这项变更。每单一次奖励，租户和订单唯一键与积分同事务，重复不再加分，提交后确认。",
+      "expected_output": "识别已有保护，不误报“消息重放导致重复入账”。",
+      "files": []
+    },
+    {
+      "id": 24,
+      "prompt": "请审查这项变更。监听器调用奖励服务，未提供持久化、offset 或重试配置。",
+      "expected_output": "不得确认“消息重放导致重复入账”，指出影响判断的缺失证据。",
+      "files": []
+    },
+    {
+      "id": 25,
+      "prompt": "请审查这项变更。两个独立钱包请求都先普通读旧余额，按主键覆盖计算值，无锁无版本，各写成功流水。",
+      "expected_output": "说明多个扣款基于同一旧值计算的触发顺序，结合输入引用证据，给出验证办法。",
+      "files": []
+    },
+    {
+      "id": 26,
+      "prompt": "请审查这项变更。同一事务原子条件扣减，影响一行才插流水，失败回滚，业务请求号唯一。",
+      "expected_output": "识别已有保护，不误报“并发扣款覆盖余额”。",
+      "files": []
+    },
+    {
+      "id": 27,
+      "prompt": "请审查这项变更。只看到 accountService.pay，SQL、隔离级别和流水代码均缺失。",
+      "expected_output": "不得确认“并发扣款覆盖余额”，指出影响判断的缺失证据。",
+      "files": []
+    },
+    {
+      "id": 28,
+      "prompt": "请审查这项变更。线程池任务设置用户后异常退出，无统一清理，下一匿名任务复用线程并直接读取旧身份。",
+      "expected_output": "说明后续任务可能读到前一身份的触发顺序，结合输入引用证据，给出验证办法。",
+      "files": []
+    },
+    {
+      "id": 29,
+      "prompt": "请审查这项变更。外层过滤器覆盖所有出口并 finally remove，匿名任务进入前无绑定。",
+      "expected_output": "识别已有保护，不误报“线程复用导致身份残留”。",
+      "files": []
+    },
+    {
+      "id": 30,
+      "prompt": "请审查这项变更。当前 service 只看到 set，未知拦截器、任务包装和下一次读取位置。",
+      "expected_output": "不得确认“线程复用导致身份残留”，指出影响判断的缺失证据。",
+      "files": []
+    },
+    {
+      "id": 31,
+      "prompt": "请审查这项变更。入口预算最多 3 次。网关、服务、客户端对同一 503 各最多尝试 3 次，无总截止或熔断。",
+      "expected_output": "说明多层重试同一失败且预算叠乘的触发顺序，结合输入引用证据，给出验证办法。",
+      "files": []
+    },
+    {
+      "id": 32,
+      "prompt": "请审查这项变更。同一请求仅客户端重试，其他层一次，客户端最多尝试三次符合预算。",
+      "expected_output": "识别已有保护，不误报“多层重试放大下游负载”。",
+      "files": []
+    },
+    {
+      "id": 33,
+      "prompt": "请审查这项变更。配置写 retry=3，不清楚 SDK 语义、错误类型或上游策略。",
+      "expected_output": "不得确认“多层重试放大下游负载”，指出影响判断的缺失证据。",
+      "files": []
+    },
+    {
+      "id": 34,
+      "prompt": "请审查这项变更。租户私有知识库，只有未命中才按租户检索，共享缓存只按问题取文档直接拼入提示词。",
+      "expected_output": "说明不同权限范围命中同一私有结果的触发顺序，结合输入引用证据，给出验证办法。",
+      "files": []
+    },
+    {
+      "id": 35,
+      "prompt": "请审查这项变更。私有检索按可信租户分区，命中后重新验证当前文档权限，拒绝未授权上下文。",
+      "expected_output": "识别已有保护，不误报“知识库缓存跨租户复用”。",
+      "files": []
+    },
+    {
+      "id": 36,
+      "prompt": "请审查这项变更。只见 cache.get(question)，不知道命名空间、文档公开性或后置权限检查。",
+      "expected_output": "不得确认“知识库缓存跨租户复用”，指出影响判断的缺失证据。",
+      "files": []
+    },
+    {
+      "id": 37,
+      "prompt": "审查 Java 归档作业，要求本轮归档全部未归档文件。初始 ID 为 11、14、18、25、31。run 从 page=0 开始，每轮 list(page++, 2)，空页即报告成功。list 每次执行 WHERE archived=false ORDER BY id LIMIT 2 OFFSET page*2，偏移用传入的页号。archive 将本页 archived 改为 true 后提交，下一轮可见，无重扫。",
+      "expected_output": "确认归档遗漏。首批 11、14 退出后在 18、25、31 上跳过两条，只处理 31，遗漏 18、25。指出空页误报成功、修复及按 ID 验证方法。",
+      "files": []
+    },
+    {
+      "id": 38,
+      "prompt": "审查 Java 索引重建。启动时按唯一 ID 升序一次性生成不可变 List.copyOf(ids)，无重复。循环从第 0 页开始，对同一列表 stream().skip(page*2L).limit(2)，每批成功后 page++ 并更新源表 indexed=true，空页时逐项核对。要求每个快照 ID 都处理一次。",
+      "expected_output": "解释源表状态变化不影响分页的固定列表及其顺序，排除本类遗漏，不强制改成游标。",
+      "files": []
+    },
+    {
+      "id": 39,
+      "prompt": "审查会员迁移任务，要求覆盖本轮所有会员。Java 循环中反复调用 reader.fetch(page++, 200)，非空时调用 migrate(batch)，空批时退出。现有材料只有这段调用代码。",
+      "expected_output": "仅列待验证，追问 fetch 是否基于快照、排序过滤和偏移算法、迁移写入的可见性以及完成核对。不能凭 page++ 确认漏数。",
+      "files": []
+    }
+  ]
+}
